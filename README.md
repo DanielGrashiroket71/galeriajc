@@ -89,3 +89,6 @@ Los archivos importados se guardan como Blob en IndexedDB; la versión migra dat
 3. Mueve una foto a la bóveda, cambia el PIN de 4 a 6 dígitos y verifica que se bloquea al salir o minimizar. El botón biométrico no debe abrir la bóveda.
 4. Comprueba la instalación bajo `/galeriajc/` y recarga sin conexión después de la primera visita.
 5. Exporta ajustes; verifica que no se exporta el PIN ni se reemplaza al importar.
+
+## APK Android (v2.1)
+La compilación de GitHub Actions genera un APK de prueba firmado para Android 8.0+ con una WebView local, selector de archivos del sistema e IndexedDB. No solicita acceso a Internet ni a toda la biblioteca multimedia. Descarga el APK en Releases o Actions. La clave debug es temporal por compilación; no desinstales una versión con datos sin conservar antes los originales. No se ha implementado el cifrado de la bóveda ni la biometría real. Para compilar localmente instala SDK 35 y build-tools 35.0.0 y ejecuta `bash android/build.sh`.

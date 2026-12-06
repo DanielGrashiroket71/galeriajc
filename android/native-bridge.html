@@ -1,0 +1,36 @@
+<script>
+(function(){
+  if(!window.PrismaAndroid)return;
+  let queue=Promise.resolve();
+  function save(src,name){
+    const task=async()=>{
+      const blob=await (await fetch(src)).blob();
+      if(!PrismaAndroid.begin(String(name||'archivo'),blob.type||'application/octet-stream'))throw Error('No se pudo crear archivo');
+      try{
+        for(let offset=0;offset<blob.size;offset+=196608){
+          const bytes=new Uint8Array(await blob.slice(offset,offset+196608).arrayBuffer());
+          let s='';
+          for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));
+          if(!PrismaAndroid.append(btoa(s)))throw Error('Error de escritura');
+        }
+        await new Promise((resolve,reject)=>{
+          window.prismaSaveDone=()=>{window.prismaSaveDone=null;resolve();};
+          if(!PrismaAndroid.finish()){window.prismaSaveDone=null;reject(Error('No se pudo abrir el selector'));}
+        });
+      }catch(e){PrismaAndroid.abort();throw e;}
+    };
+    // Capture the Blob before an export URL is revoked or a library item removed.
+    const captured=fetch(src).then(r=>r.blob());
+    queue=queue.catch(()=>{}).then(async()=>{
+      const url=URL.createObjectURL(await captured);
+      try{const original=src;src=url;await task();}finally{URL.revokeObjectURL(url);}
+    }).catch(e=>showToast('No se pudo guardar: '+e.message));
+  }
+  downloadBlob=save;
+  const click=HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click=function(){
+    if(this.download && /^(blob:|data:)/.test(this.href)){save(this.href,this.download);return;}
+    return click.call(this);
+  };
+})();
+</script>
