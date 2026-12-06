@@ -2,9 +2,9 @@
   "name": "PRISMA Gallery",
   "short_name": "PRISMA",
   "description": "Tu galería completa con bóveda privada y carpetas organizadas",
-  "start_url": "/index.html",
+  "start_url": "./index.html",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#0a0a0f",
   "theme_color": "#0a0a0f",
   "lang": "es",
@@ -59,6 +59,12 @@
     }
   ],
   "screenshots": [],
-  "categories": ["photo", "utilities", "productivity"],
-  "prefer_related_applications": false
+  "categories": [
+    "photo",
+    "utilities",
+    "productivity"
+  ],
+  "prefer_related_applications": false,
+  "scope": "./",
+  "id": "./"
 }

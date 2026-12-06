@@ -1,4 +1,4 @@
-# 📱 PRISMA Gallery v2.0
+# 📱 PRISMA Gallery v2.1
 
 ## Características completas:
 
@@ -20,23 +20,23 @@
 
 ### 🔐 Bóveda
 - PIN de 4-6 dígitos
-- Soporte biométrico (huella/Face ID)
+- Biometría deshabilitada: no se simula autenticación.
 - **Carpetas dentro de la bóveda** (organización privada)
 - Mover fotos entre carpetas
 - Restaurar fotos a galería
 - Lockout automático
 
 ### 📊 Almacenamiento
-- Análisis real del almacenamiento del dispositivo
+- Estimación del almacenamiento del sitio web, no de todo el dispositivo
 - Desglose por: fotos, videos, bóveda, álbumes
 - Barra de progreso con colores de alerta
 - Actualización en tiempo real
 
 ### ⚙️ Ajustes
 - Cambiar PIN de bóveda
-- Activar/desactivar biometría
+- Biometría no disponible en la versión web
 - Tamaño de grilla
-- Exportar/importar configuración
+- Exportar/importar configuración (no incluye archivos ni PIN)
 - Limpiar todos los datos
 
 ---
@@ -78,8 +78,14 @@ npx cap open android
 1. Crea repositorio en github.com
 2. Sube todos los archivos
 3. Ve a Settings → Pages → Source: main branch
-4. Tu URL será: https://tuusuario.github.io/prisma-gallery/
+4. Tu URL será: https://danielgrashiroket71.github.io/galeriajc/
 
 ## Nota de privacidad
-Todas las fotos se almacenan localmente en el dispositivo usando localStorage.
-Nada se sube a internet.
+Los archivos importados se guardan como Blob en IndexedDB; la versión migra datos de localStorage sin borrarlos hasta confirmar el guardado. No se suben archivos a internet. La bóveda es un bloqueo visual por PIN, **no cifrado**; no es adecuada para datos sensibles. El navegador puede eliminar datos del sitio. Conserva tus originales. La PWA no accede automáticamente a toda la galería del teléfono.
+
+## Verificación manual
+1. Importa una foto y un vídeo; recarga y comprueba que ambos siguen disponibles y que el vídeo reproduce.
+2. Crea un álbum con comillas y añade archivos; comprueba el menú de opciones.
+3. Mueve una foto a la bóveda, cambia el PIN de 4 a 6 dígitos y verifica que se bloquea al salir o minimizar. El botón biométrico no debe abrir la bóveda.
+4. Comprueba la instalación bajo `/galeriajc/` y recarga sin conexión después de la primera visita.
+5. Exporta ajustes; verifica que no se exporta el PIN ni se reemplaza al importar.

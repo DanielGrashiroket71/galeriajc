@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0a0a0f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -10,7 +10,7 @@
 <title>PRISMA Gallery</title>
 <link rel="manifest" href="manifest.json">
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap');
+/* System fonts keep the gallery usable offline and avoid external requests. */
 
 :root {
   --bg:#0a0a0f; --surface:#131318; --surface2:#1c1c24; --surface3:#252530;
@@ -240,9 +240,15 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
 
 /* SWIPE HINT */
 .swipe-hint{text-align:center;padding:8px;font-size:11px;color:var(--text3);opacity:0.6;}
+
+[hidden]{display:none!important}
+#saveStatus{position:fixed;top:0;left:0;right:0;z-index:9999;padding:8px 12px;text-align:center;background:var(--surface3);color:var(--text);font-size:12px;cursor:pointer}
+.viewer-img-wrap video{max-width:100%;max-height:100%;object-fit:contain}
+.video-thumb{width:100%;height:100%;display:grid;place-items:center;background:linear-gradient(135deg,var(--surface3),var(--surface2));color:var(--text2);font-size:28px}
 </style>
 </head>
 <body>
+<div id="saveStatus" role="status" hidden onclick="saveState()"></div>
 <div id="app">
   <!-- HEADER -->
   <div class="top-header">
@@ -311,7 +317,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
         <div class="pin-dot" id="dot0"></div>
         <div class="pin-dot" id="dot1"></div>
         <div class="pin-dot" id="dot2"></div>
-        <div class="pin-dot" id="dot3"></div>
+        <div class="pin-dot" id="dot3"></div><div class="pin-dot" id="dot4" hidden></div><div class="pin-dot" id="dot5" hidden></div>
       </div>
       <div class="pin-error-msg" id="pinError"></div>
       <div class="pin-pad">
@@ -363,7 +369,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
 
     <!-- STORAGE ANALYZER -->
     <div class="storage-card" id="storageCard">
-      <div class="storage-title">📊 Almacenamiento del dispositivo</div>
+      <div class="storage-title">📊 Almacenamiento de PRISMA / navegador</div>
       <div class="storage-bar-wrap">
         <div class="storage-bar-fill" id="storageBarFill" style="width:0%"></div>
       </div>
@@ -417,14 +423,14 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
       <div class="settings-item" onclick="exportData()">
         <div class="settings-item-left">
           <div class="settings-icon" style="background:rgba(92,252,154,0.15)">💾</div>
-          <div><div class="settings-name">Exportar datos</div><div class="settings-desc">Guarda configuración y álbumes</div></div>
+          <div><div class="settings-name">Exportar datos</div><div class="settings-desc">Guarda ajustes y álbumes (sin archivos ni PIN)</div></div>
         </div>
         <span class="settings-chevron">›</span>
       </div>
       <div class="settings-item" onclick="importData()">
         <div class="settings-item-left">
           <div class="settings-icon" style="background:rgba(92,240,252,0.15)">📥</div>
-          <div><div class="settings-name">Importar datos</div><div class="settings-desc">Restaurar desde copia de seguridad</div></div>
+          <div><div class="settings-name">Importar datos</div><div class="settings-desc">Importa ajustes y álbumes (sin archivos)</div></div>
         </div>
         <span class="settings-chevron">›</span>
       </div>
@@ -473,7 +479,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
   </div>
   <div class="viewer-img-wrap" id="viewerWrap">
     <button class="viewer-prev" onclick="viewerPrev()">‹</button>
-    <img id="viewerImg" src="" alt="">
+    <img id="viewerImg" alt=""><video id="viewerVideo" controls playsinline preload="metadata" hidden></video>
     <button class="viewer-next" onclick="viewerNext()">›</button>
   </div>
   <div class="viewer-footer">
@@ -561,7 +567,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
   <div class="modal-sheet">
     <div class="modal-handle"></div>
     <div class="modal-title">🔑 Cambiar PIN</div>
-    <input class="input-field" id="oldPinInput" type="password" placeholder="PIN actual (0000 por defecto)" maxlength="4" inputmode="numeric">
+    <input class="input-field" id="oldPinInput" type="password" placeholder="PIN actual (0000 por defecto)" maxlength="6" inputmode="numeric">
     <input class="input-field" id="newPinInput" type="password" placeholder="Nuevo PIN (4-6 dígitos)" maxlength="6" inputmode="numeric">
     <input class="input-field" id="confirmPinInput" type="password" placeholder="Confirmar nuevo PIN" maxlength="6" inputmode="numeric">
     <button class="btn-primary" onclick="changePin()">Cambiar PIN</button>
@@ -647,35 +653,113 @@ const FOLDER_EMOJIS = ['📁','🔒','💼','🌟','🎯','💡','🔴','🟢','
 // ════════════════════════════════════════════════
 // PERSISTENCE
 // ════════════════════════════════════════════════
-function saveState() {
-  try {
-    localStorage.setItem('prisma_photos', JSON.stringify(state.photos));
-    localStorage.setItem('prisma_albums', JSON.stringify(state.albums));
-    localStorage.setItem('prisma_vault', JSON.stringify(state.vaultPhotos));
-    localStorage.setItem('prisma_vault_folders', JSON.stringify(state.vaultFolders));
-    localStorage.setItem('prisma_pin', state.pin);
-    localStorage.setItem('prisma_grid', state.gridCols);
-    localStorage.setItem('prisma_biometric', state.biometricEnabled);
-  } catch(e) { showToast('⚠️ Sin espacio para guardar'); }
+let db, writes = Promise.resolve(), ready = false;
+const legacyKeys = ['photos','albums','vault','vault_folders','pin','grid','biometric'];
+const mediaUrls = new Map();
+function escapeHTML(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-
-function loadState() {
-  try {
-    const p = localStorage.getItem('prisma_photos');
-    const a = localStorage.getItem('prisma_albums');
-    const v = localStorage.getItem('prisma_vault');
-    const vf = localStorage.getItem('prisma_vault_folders');
-    const pin = localStorage.getItem('prisma_pin');
-    const g = localStorage.getItem('prisma_grid');
-    const bio = localStorage.getItem('prisma_biometric');
-    if (p) state.photos = JSON.parse(p);
-    if (a) state.albums = JSON.parse(a);
-    if (v) state.vaultPhotos = JSON.parse(v);
-    if (vf) state.vaultFolders = JSON.parse(vf);
-    if (pin) state.pin = pin;
-    if (g) state.gridCols = parseInt(g);
-    if (bio) state.biometricEnabled = bio === 'true';
-  } catch(e) { console.log('Error loading state'); }
+function openDB() {
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open('prisma-gallery',1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('library');
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+    req.onblocked=()=>reject(new Error('Cierra las otras ventanas de PRISMA'));
+  });
+}
+function readLibrary() {
+  return new Promise((resolve,reject)=>{
+    const req=db.transaction('library').objectStore('library').get('state');
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+}
+function storeLibrary(snapshot) {
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction('library','readwrite');
+    tx.objectStore('library').put(snapshot,'state');
+    tx.oncomplete=()=>resolve();
+    tx.onabort=tx.onerror=()=>reject(tx.error||new Error('No se pudo guardar'));
+  });
+}
+function snapshotState() {
+  const pack=p=>{const {src,...record}=p;return record;};
+  return structuredClone({photos:state.photos.map(pack),vaultPhotos:state.vaultPhotos.map(pack),
+    albums:state.albums,vaultFolders:state.vaultFolders,pin:state.pin,gridCols:state.gridCols});
+}
+function saveState() {
+  if(!ready)return Promise.resolve(false);
+  const snapshot=snapshotState();
+  const status=document.getElementById('saveStatus');
+  status.hidden=false;status.textContent='Guardando cambios…';
+  writes=writes.catch(()=>{}).then(()=>storeLibrary(snapshot)).then(()=>{
+    status.hidden=true;
+    const live=new Set([...state.photos,...state.vaultPhotos].map(p=>p.src));
+    for(const [url] of mediaUrls) if(!live.has(url)){URL.revokeObjectURL(url);mediaUrls.delete(url);}
+    return true;
+  }).catch(err=>{
+    console.error(err);status.hidden=false;status.textContent='Cambios sin guardar. Toca aquí para reintentar.';
+    showToast('No se guardaron los cambios. Revisa el espacio disponible.');
+    return false;
+  });
+  return writes;
+}
+function attachMedia(record) {
+  if(!(record.blob instanceof Blob)||! /^(image|video)\//.test(record.blob.type))throw Error('Archivo multimedia no válido');
+  const src=URL.createObjectURL(record.blob);
+  mediaUrls.set(src,true);
+  return {...record,src,name:String(record.name||'archivo'),type:record.blob.type.startsWith('video/')?'video':'photo',
+    size:record.blob.size,albums:Array.isArray(record.albums)?record.albums:[]};
+}
+async function migrateMedia(record) {
+  if(typeof record.src!=='string'||!/^data:(image|video)\//i.test(record.src))throw Error('Archivo antiguo no válido');
+  const blob=await (await fetch(record.src)).blob();
+  const {src,...meta}=record;
+  return attachMedia({...meta,blob});
+}
+async function loadState() {
+  db=await openDB();
+  const stored=await readLibrary();
+  if(stored){
+    Object.assign(state,stored,{photos:stored.photos.map(attachMedia),vaultPhotos:stored.vaultPhotos.map(attachMedia)});
+  }else{
+    const get=(key,fallback)=>{const v=localStorage.getItem('prisma_'+key);return v===null?fallback:JSON.parse(v);};
+    state.photos=await Promise.all(get('photos',[]).map(migrateMedia));
+    state.vaultPhotos=await Promise.all(get('vault',[]).map(migrateMedia));
+    state.albums=get('albums',[]);state.vaultFolders=get('vault_folders',[]);
+    state.pin=localStorage.getItem('prisma_pin')||'0000';
+    state.gridCols=Number(localStorage.getItem('prisma_grid')||3);
+    await storeLibrary(snapshotState());
+  }
+  state.gridCols=[2,3,4,5].includes(state.gridCols)?state.gridCols:3;
+  state.vaultUnlocked=false;state.biometricEnabled=false;
+  // Remove legacy copies only after IndexedDB was read or committed successfully.
+  for(const key of legacyKeys){try{localStorage.removeItem('prisma_'+key);}catch(e){console.warn(e);}}
+  ready=true;
+}
+function mediaMarkup(photo,alt='') {
+  const src=escapeHTML(photo.src);
+  return photo.type==='video'
+    ? '<div class="video-thumb" aria-label="Vídeo">▶</div>'
+    : '<img src="'+src+'" alt="'+escapeHTML(alt)+'" loading="lazy" decoding="async">';
+}
+async function importMedia(files,vault=false,albumId=null) {
+  const chosen=Array.from(files);const input=document.getElementById(vault?'vaultFileInput':'fileInput');
+  input.value='';
+  if(!ready||(vault&&!state.vaultUnlocked))return;
+  const accepted=chosen.filter(file=>/^(image|video)\//.test(file.type));
+  if(!accepted.length)return showToast('Selecciona imágenes o vídeos compatibles');
+  const folder=currentVaultFolder==='__all__'?null:currentVaultFolder;
+  const records=accepted.map(file=>attachMedia({id:crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random(),
+    blob:file,name:file.name,date:new Date(file.lastModified||Date.now()).toISOString(),favorite:false,
+    albums:albumId===null?[]:[albumId],folderId:vault?folder:null}));
+  const key=vault?'vaultPhotos':'photos';
+  state[key].unshift(...records);
+  if(await saveState())showToast(records.length+' archivos guardados'+(accepted.length<chosen.length?' (algunos no compatibles)':''));
+  if(vault&&state.vaultUnlocked)renderVaultContent();else renderGallery();
+  renderAlbums();updateStats();
+  if(currentAlbumId!==null)renderAlbumDetailGrid(currentAlbumId);
 }
 
 // ════════════════════════════════════════════════
@@ -690,6 +774,7 @@ function switchTab(tab) {
   document.getElementById('selectToggleBtn').style.display = isGallery ? 'flex' : 'none';
   document.getElementById('addPhotoBtn').style.display = isGallery ? 'flex' : 'none';
   document.getElementById('searchToggleBtn').style.display = isGallery ? 'flex' : 'none';
+  if(tab!=='vault' && state.vaultUnlocked)lockVault();
   if (tab === 'gallery') renderGallery();
   if (tab === 'albums') renderAlbums();
   if (tab === 'vault') renderVault();
@@ -699,58 +784,8 @@ function switchTab(tab) {
 // ════════════════════════════════════════════════
 // PHOTO MANAGEMENT
 // ════════════════════════════════════════════════
-function addPhotos(files) {
-  let count = 0;
-  Array.from(files).forEach(file => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const photo = {
-        id: Date.now() + Math.random(),
-        src: e.target.result,
-        name: file.name,
-        date: new Date().toISOString(),
-        size: file.size,
-        type: file.type.startsWith('video') ? 'video' : 'photo',
-        favorite: false,
-        albums: [],
-      };
-      state.photos.unshift(photo);
-      count++;
-      if (count === files.length) {
-        saveState(); renderGallery(); updateStats();
-        showToast(`✅ ${count} archivo${count>1?'s':''} agregado${count>1?'s':''}`);
-      }
-    };
-    reader.readAsDataURL(file);
-  });
-  document.getElementById('fileInput').value = '';
-}
-
-function addVaultPhotos(files) {
-  let count = 0;
-  Array.from(files).forEach(file => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const photo = {
-        id: Date.now() + Math.random(),
-        src: e.target.result,
-        name: file.name,
-        date: new Date().toISOString(),
-        size: file.size,
-        type: file.type.startsWith('video') ? 'video' : 'photo',
-        folderId: currentVaultFolder === '__all__' ? null : currentVaultFolder,
-      };
-      state.vaultPhotos.unshift(photo);
-      count++;
-      if (count === files.length) {
-        saveState(); renderVaultContent(); updateStats();
-        showToast(`🔐 ${count} foto${count>1?'s':''} en bóveda`);
-      }
-    };
-    reader.readAsDataURL(file);
-  });
-  document.getElementById('vaultFileInput').value = '';
-}
+function addPhotos(files) { return importMedia(files); }
+function addVaultPhotos(files) { return importMedia(files,true); }
 
 // ════════════════════════════════════════════════
 // GALLERY RENDER
@@ -774,14 +809,13 @@ function renderGallery() {
   grid.innerHTML = '';
   if (!photos.length) { empty.style.display = 'flex'; return; }
   empty.style.display = 'none';
-  viewerPhotos = photos;
   photos.forEach((photo, i) => {
     const div = document.createElement('div');
     div.className = 'photo-item' + (selectedIds.has(photo.id) ? ' selected' : '');
     div.dataset.id = photo.id;
     const isVideo = photo.type === 'video';
     div.innerHTML = `
-      <img src="${photo.src}" alt="${photo.name}" loading="lazy">
+      ${mediaMarkup(photo,photo.name)}
       <div class="photo-overlay"></div>
       <div class="check-circle">${selectedIds.has(photo.id)?'✓':''}</div>
       ${isVideo ? '<div class="photo-badge">▶ Video</div>' : ''}
@@ -886,7 +920,7 @@ function moveSelectedToAlbum() {
 // VIEWER
 // ════════════════════════════════════════════════
 function openViewer(photos, index) {
-  viewerPhotos = photos; viewerIndex = index;
+  viewerPhotos = [...photos]; viewerIndex = index;
   document.getElementById('viewer').classList.add('open');
   updateViewerPhoto(); setupSwipe();
 }
@@ -894,17 +928,31 @@ function openViewer(photos, index) {
 function updateViewerPhoto() {
   const photo = viewerPhotos[viewerIndex];
   if (!photo) return;
-  document.getElementById('viewerImg').src = photo.src;
+  const img=document.getElementById('viewerImg'), video=document.getElementById('viewerVideo');
+  video.pause();video.removeAttribute('src');video.load();
+  img.removeAttribute('src');scale=lastScale=1;img.style.transform='scale(1)';
+  const isVideo=photo.type==='video';
+  img.hidden=isVideo;video.hidden=!isVideo;
+  (isVideo?video:img).src=photo.src;
+  const inVault=state.vaultPhotos.some(p=>p.id===photo.id);
+  document.getElementById('favBtn').hidden=inVault;
+  document.querySelector('[onclick="moveToVaultFromViewer()"]').hidden=inVault;
   document.getElementById('viewerCounter').textContent = `${viewerIndex+1} / ${viewerPhotos.length}`;
   document.getElementById('favBtn').textContent = photo.favorite ? '❤️' : '🤍';
 }
 
 function viewerPrev() { if (viewerIndex > 0) { viewerIndex--; updateViewerPhoto(); } }
 function viewerNext() { if (viewerIndex < viewerPhotos.length-1) { viewerIndex++; updateViewerPhoto(); } }
-function closeViewer() { document.getElementById('viewer').classList.remove('open'); }
+function closeViewer() {
+  document.getElementById('viewer').classList.remove('open');
+  const video=document.getElementById('viewerVideo');video.pause();video.removeAttribute('src');video.load();
+  document.getElementById('viewerImg').removeAttribute('src');
+  viewerPhotos=[];viewerIndex=0;
+}
 
 function toggleFavorite() {
   const photo = viewerPhotos[viewerIndex];
+  if(!photo)return;
   const orig = state.photos.find(p => p.id === photo.id);
   if (orig) { orig.favorite = !orig.favorite; photo.favorite = orig.favorite; }
   updateViewerPhoto(); saveState(); renderGallery();
@@ -929,6 +977,7 @@ function sharePhoto() {
 
 function moveToVaultFromViewer() {
   const photo = viewerPhotos[viewerIndex];
+  if(!photo||!state.photos.some(p=>p.id===photo.id))return;
   state.vaultPhotos.unshift({...photo, folderId: null});
   state.photos = state.photos.filter(p => p.id !== photo.id);
   viewerPhotos.splice(viewerIndex, 1);
@@ -940,19 +989,20 @@ function moveToVaultFromViewer() {
 
 function deleteFromViewer() {
   const photo = viewerPhotos[viewerIndex];
-  if (!confirm('¿Eliminar esta foto?')) return;
+  if (!photo || !confirm('¿Eliminar este archivo?')) return;
   state.photos = state.photos.filter(p => p.id !== photo.id);
+  state.vaultPhotos = state.vaultPhotos.filter(p => p.id !== photo.id);
   viewerPhotos.splice(viewerIndex, 1);
   if (viewerIndex >= viewerPhotos.length) viewerIndex = Math.max(0, viewerPhotos.length-1);
   if (!viewerPhotos.length) closeViewer(); else updateViewerPhoto();
-  saveState(); renderGallery(); showToast('🗑️ Eliminado');
+  saveState(); renderGallery(); if(state.vaultUnlocked)renderVaultContent(); if(currentAlbumId!==null)renderAlbumDetailGrid(currentAlbumId); showToast('🗑️ Eliminado');
 }
 
 function showPhotoInfo() {
   const photo = viewerPhotos[viewerIndex];
   const d = new Date(photo.date);
   document.getElementById('photoInfoContent').innerHTML = `
-    <div class="info-row"><span class="info-label">Nombre</span><span class="info-value">${photo.name}</span></div>
+    <div class="info-row"><span class="info-label">Nombre</span><span class="info-value">${escapeHTML(photo.name)}</span></div>
     <div class="info-row"><span class="info-label">Fecha</span><span class="info-value">${d.toLocaleDateString('es')} ${d.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})}</span></div>
     <div class="info-row"><span class="info-label">Tamaño</span><span class="info-value">${formatSize(photo.size)}</span></div>
     <div class="info-row"><span class="info-label">Tipo</span><span class="info-value">${photo.type === 'video' ? '🎬 Video' : '📷 Foto'}</span></div>
@@ -963,23 +1013,23 @@ function showPhotoInfo() {
 
 // Swipe + pinch zoom
 let touchStartX = 0, touchStartY = 0;
-let scale = 1, lastScale = 1;
+let scale = 1, lastScale = 1, pinchStart = 0;
 function setupSwipe() {
   const wrap = document.getElementById('viewerWrap');
   const img = document.getElementById('viewerImg');
   wrap.ontouchstart = e => {
     touchStartX = e.touches[0].clientX;
     touchStartY = e.touches[0].clientY;
-    if (e.touches.length === 2) lastScale = scale;
+    if (e.touches.length === 2) { lastScale = scale; pinchStart=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY); }
   };
   wrap.ontouchmove = e => {
-    if (e.touches.length === 2) {
+    if (e.touches.length === 2 && !img.hidden) {
       e.preventDefault();
       const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
       const startD = Math.hypot(
         (touchStartX - e.touches[1].clientX), (touchStartY - e.touches[1].clientY)
       );
-      scale = Math.max(1, Math.min(4, lastScale * (d / 100)));
+      scale = Math.max(1, Math.min(4, lastScale * (d / Math.max(1,pinchStart))));
       img.style.transform = `scale(${scale})`;
     }
   };
@@ -1032,20 +1082,21 @@ function renderAlbums() {
     const div = document.createElement('div');
     div.className = 'album-card';
     const thumbHtml = Array.from({length:4},(_,i) => thumbs[i]
-      ? `<img src="${thumbs[i].src}" alt="">`
+      ? mediaMarkup(thumbs[i])
       : `<div class="thumb-placeholder">${i===0?album.emoji:'　'}</div>`
     ).join('');
     div.innerHTML = `
       ${album.pinned ? '<div class="album-pin-badge">📌 Fijado</div>' : ''}
       <div class="album-thumb">${thumbHtml}</div>
       <div class="album-info">
-        <div class="album-name">${album.emoji} ${album.name}</div>
+        <div class="album-name">${escapeHTML(album.emoji)} ${escapeHTML(album.name)}</div>
         <div class="album-count">${photos.length} elemento${photos.length!==1?'s':''}</div>
       </div>
       <div class="album-actions">
-        <button class="album-action-btn" onclick="event.stopPropagation();showAlbumMenu(event,${JSON.stringify(album).replace(/"/g,"'")})" >⋯</button>
+        <button class="album-action-btn" aria-label="Opciones del álbum" >⋯</button>
       </div>
     `;
+    div.querySelector(".album-action-btn").onclick = e => showAlbumMenu(e,album);
     div.onclick = () => openAlbumDetail(album.id);
     grid.appendChild(div);
   });
@@ -1080,7 +1131,7 @@ function renderAlbumDetailGrid(albumId) {
   photos.forEach((photo, i) => {
     const div = document.createElement('div');
     div.className = 'photo-item';
-    div.innerHTML = `<img src="${photo.src}" alt="" loading="lazy"><div class="photo-overlay"></div>`;
+    div.innerHTML = `${mediaMarkup(photo)}<div class="photo-overlay"></div>`;
     div.onclick = () => openViewer(photos, i);
     div.oncontextmenu = e => { e.preventDefault(); showAlbumPhotoMenu(e, photo, albumId); };
     let pt; div.addEventListener('touchstart',()=>{pt=setTimeout(()=>showAlbumPhotoMenu({clientX:window.innerWidth/2,clientY:window.innerHeight/2},photo,albumId),600);}); div.addEventListener('touchend',()=>clearTimeout(pt)); div.addEventListener('touchmove',()=>clearTimeout(pt));
@@ -1096,7 +1147,8 @@ function showAlbumPhotoMenu(e, photo, albumId) {
 
 function addToAlbumFromDetail() {
   if (!currentAlbumId) return;
-  openMoveToAlbumModal(state.photos.map(p=>p.id), currentAlbumId);
+  const input=document.createElement('input');input.type='file';input.accept='image/*,video/*';input.multiple=true;
+  const albumId=currentAlbumId;input.onchange=()=>importMedia(input.files,false,albumId);input.click();
 }
 
 function deleteCurrentAlbum() {
@@ -1118,7 +1170,7 @@ function openMoveToAlbumModal(photoIds, targetAlbumId = null) {
     const photos = state.photos.filter(p => p.albums && p.albums.includes(album.id));
     const div = document.createElement('div');
     div.className = 'folder-item' + (album.id === selectedAlbumId ? ' selected' : '');
-    div.innerHTML = `<span class="folder-emoji">${album.emoji}</span><span class="folder-name">${album.name}</span><span class="folder-count">${photos.length} fotos</span>`;
+    div.innerHTML = `<span class="folder-emoji">${escapeHTML(album.emoji)}</span><span class="folder-name">${escapeHTML(album.name)}</span><span class="folder-count">${photos.length} fotos</span>`;
     div.onclick = () => { selectedAlbumId = album.id; document.querySelectorAll('#folderPickerList .folder-item').forEach(f=>f.classList.remove('selected')); div.classList.add('selected'); };
     list.appendChild(div);
   });
@@ -1132,7 +1184,7 @@ function confirmMoveToAlbum() {
     if (photo) { if (!photo.albums) photo.albums = []; if (!photo.albums.includes(selectedAlbumId)) photo.albums.push(selectedAlbumId); }
   });
   saveState(); renderGallery(); renderAlbums();
-  closeModal('moveAlbumModal');
+  closeModal('moveAlbumModal'); if(currentAlbumId!==null)renderAlbumDetailGrid(currentAlbumId);
   showToast(`📂 ${pendingMoveIds.length} foto${pendingMoveIds.length>1?'s':''} en álbum`);
   if (selectMode) toggleSelectMode();
 }
@@ -1160,9 +1212,9 @@ function pinDelete() {
 }
 
 function updatePinDisplay() {
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     const dot = document.getElementById('dot'+i);
-    if (dot) { dot.classList.toggle('filled', i < pinBuffer.length); dot.classList.remove('error'); }
+    if (dot) { dot.hidden=i>=state.pin.length; dot.classList.toggle('filled', i < pinBuffer.length); dot.classList.remove('error'); }
   }
 }
 
@@ -1170,22 +1222,21 @@ function checkPin() {
   if (pinBuffer === state.pin) {
     state.vaultUnlocked = true; showVaultContent(); showToast('🔓 Bóveda abierta');
   } else {
-    for (let i=0;i<4;i++) { const d=document.getElementById('dot'+i); if(d) d.classList.add('error'); }
+    for (let i=0;i<state.pin.length;i++) { const d=document.getElementById('dot'+i); if(d) d.classList.add('error'); }
     document.getElementById('pinError').textContent = 'PIN incorrecto';
     setTimeout(() => { pinBuffer=''; updatePinDisplay(); document.getElementById('pinError').textContent=''; }, 900);
   }
 }
 
-function tryBiometric() {
-  if (!state.biometricEnabled) { showToast('Activa la biometría en Ajustes'); return; }
-  if (window.PublicKeyCredential) {
-    showToast('👆 Autenticando...');
-    setTimeout(() => { state.vaultUnlocked = true; showVaultContent(); showToast('✅ Acceso biométrico'); }, 1000);
-  } else showToast('Biometría no disponible en este dispositivo');
-}
+function tryBiometric() { showToast('Biometría no disponible en esta versión web'); }
 
 function lockVault() {
   state.vaultUnlocked = false;
+  if(viewerPhotos.some(p=>state.vaultPhotos.some(v=>v.id===p.id)))closeViewer();
+  document.getElementById('vaultGrid').replaceChildren();
+  document.getElementById('vaultFoldersBar').replaceChildren();
+  ['createVaultFolderModal','moveVaultFolderModal','photoInfoModal'].forEach(closeModal);
+  vaultPhotoToMove=null;hideCtxMenu();
   document.getElementById('vaultContent').style.display = 'none';
   document.getElementById('vaultLocked').style.display = 'flex';
   pinBuffer = ''; updatePinDisplay();
@@ -1206,7 +1257,7 @@ function renderVaultFoldersBar() {
   state.vaultFolders.forEach(f => {
     const chip = document.createElement('div');
     chip.className = 'vault-folder-chip' + (currentVaultFolder === f.id ? ' active' : '');
-    chip.innerHTML = `${f.emoji} ${f.name} <span style="margin-left:4px;font-size:10px;opacity:0.6">${state.vaultPhotos.filter(p=>p.folderId===f.id).length}</span>`;
+    chip.innerHTML = `${escapeHTML(f.emoji)} ${escapeHTML(f.name)} <span style="margin-left:4px;font-size:10px;opacity:0.6">${state.vaultPhotos.filter(p=>p.folderId===f.id).length}</span>`;
     chip.onclick = () => selectVaultFolder(f.id, chip);
     chip.oncontextmenu = e => { e.preventDefault(); showVaultFolderMenu(e, f); };
     bar.appendChild(chip);
@@ -1240,6 +1291,7 @@ function selectVaultFolderEmoji(e, el) {
 }
 
 function createVaultFolder() {
+  if(!state.vaultUnlocked)return;
   const name = document.getElementById('vaultFolderNameInput').value.trim();
   if (!name) return showToast('Ingresa un nombre');
   state.vaultFolders.push({ id: Date.now(), name, emoji: currentAlbumEmoji });
@@ -1249,6 +1301,7 @@ function createVaultFolder() {
 }
 
 function showVaultFolderMenu(e, folder) {
+  if(!state.vaultUnlocked)return;
   showCtxMenu([
     { icon:'✏️', label:'Renombrar', action:()=>{ const n=prompt('Nuevo nombre:',folder.name); if(n&&n.trim()){ folder.name=n.trim(); saveState(); renderVaultFoldersBar(); showToast('✅ Renombrado'); }}},
     { icon:'🗑️', label:'Eliminar carpeta', action:()=>{ if(!confirm('¿Eliminar carpeta? Las fotos quedarán en "Todas".')) return; state.vaultPhotos.forEach(p=>{ if(p.folderId===folder.id) p.folderId=null; }); state.vaultFolders=state.vaultFolders.filter(f=>f.id!==folder.id); if(currentVaultFolder===folder.id) currentVaultFolder='__all__'; saveState(); renderVaultFoldersBar(); renderVaultContent(); showToast('🗑️ Carpeta eliminada'); }, danger:true },
@@ -1256,6 +1309,7 @@ function showVaultFolderMenu(e, folder) {
 }
 
 function renderVaultContent() {
+  if(!state.vaultUnlocked)return;
   const grid = document.getElementById('vaultGrid');
   const empty = document.getElementById('emptyVault');
   grid.style.gridTemplateColumns = `repeat(${state.gridCols},1fr)`;
@@ -1269,7 +1323,7 @@ function renderVaultContent() {
     const div = document.createElement('div');
     div.className = 'photo-item';
     div.innerHTML = `
-      <img src="${photo.src}" alt="" loading="lazy">
+      ${mediaMarkup(photo)}
       <div class="photo-overlay"></div>
       ${photo.type==='video'?'<div class="photo-badge">▶</div>':''}
     `;
@@ -1281,6 +1335,7 @@ function renderVaultContent() {
 }
 
 function showVaultPhotoMenu(e, photo) {
+  if(!state.vaultUnlocked)return;
   const folderName = photo.folderId
     ? (state.vaultFolders.find(f=>f.id===photo.folderId)?.name || 'Carpeta')
     : 'Sin carpeta';
@@ -1306,7 +1361,7 @@ function openMoveToVaultFolderModal(photo) {
     const count = state.vaultPhotos.filter(p=>p.folderId===f.id).length;
     const div = document.createElement('div');
     div.className = 'folder-item' + (f.id === selectedVaultFolderId ? ' selected' : '');
-    div.innerHTML = `<span class="folder-emoji">${f.emoji}</span><span class="folder-name">${f.name}</span><span class="folder-count">${count} fotos</span>`;
+    div.innerHTML = `<span class="folder-emoji">${escapeHTML(f.emoji)}</span><span class="folder-name">${escapeHTML(f.name)}</span><span class="folder-count">${count} fotos</span>`;
     div.onclick = () => { selectedVaultFolderId = f.id; document.querySelectorAll('#vaultFolderPickerList .folder-item').forEach(fd=>fd.classList.remove('selected')); div.classList.add('selected'); };
     list.appendChild(div);
   });
@@ -1314,6 +1369,7 @@ function openMoveToVaultFolderModal(photo) {
 }
 
 function confirmMoveToVaultFolder() {
+  if(!state.vaultUnlocked)return;
   if (!vaultPhotoToMove) return;
   vaultPhotoToMove.folderId = selectedVaultFolderId;
   saveState(); renderVaultFoldersBar(); renderVaultContent();
@@ -1334,8 +1390,8 @@ async function analyzeStorage() {
   const detailEl = document.getElementById('storageDetailGrid');
 
   // App data sizes
-  const photosSrc = state.photos.reduce((s,p)=>s+(p.src?p.src.length*0.75:0),0);
-  const vaultSrc = state.vaultPhotos.reduce((s,p)=>s+(p.src?p.src.length*0.75:0),0);
+  const photosSrc = state.photos.reduce((s,p)=>s+(p.size||0),0);
+  const vaultSrc = state.vaultPhotos.reduce((s,p)=>s+(p.size||0),0);
   const appTotal = photosSrc + vaultSrc;
 
   // Try Storage API
@@ -1353,7 +1409,7 @@ async function analyzeStorage() {
   const displayTotal = quota > 0 ? formatSize(quota) : 'Desconocido';
   usedEl.textContent = `Usado: ${displayUsed}`;
   totalEl.textContent = `Total: ${displayTotal}`;
-  barFill.style.width = (quota>0 ? percent.toFixed(1) : 30) + '%';
+  barFill.style.width = (quota>0 ? percent.toFixed(1) : 0) + '%';
 
   // Color based on usage
   const color = percent > 80 ? '#ff3355' : percent > 60 ? '#fcdb5c' : 'linear-gradient(90deg,var(--accent),var(--accent2))';
@@ -1366,7 +1422,7 @@ async function analyzeStorage() {
   `;
 
   detailEl.innerHTML = `
-    <div class="storage-detail-item"><div class="storage-detail-icon">🖼️</div><div><div class="storage-detail-name">Fotos</div><div class="storage-detail-size">${state.photos.length} archivos</div></div></div>
+    <div class="storage-detail-item"><div class="storage-detail-icon">🖼️</div><div><div class="storage-detail-name">Fotos</div><div class="storage-detail-size">${state.photos.filter(p=>p.type!=='video').length} archivos</div></div></div>
     <div class="storage-detail-item"><div class="storage-detail-icon">🎬</div><div><div class="storage-detail-name">Videos</div><div class="storage-detail-size">${state.photos.filter(p=>p.type==='video').length} archivos</div></div></div>
     <div class="storage-detail-item"><div class="storage-detail-icon">🔐</div><div><div class="storage-detail-name">En bóveda</div><div class="storage-detail-size">${state.vaultPhotos.length} archivos</div></div></div>
     <div class="storage-detail-item"><div class="storage-detail-icon">📂</div><div><div class="storage-detail-name">Álbumes</div><div class="storage-detail-size">${state.albums.length} álbumes</div></div></div>
@@ -1382,14 +1438,10 @@ function renderSettings() {
   document.getElementById('gridSizeDesc').textContent = state.gridCols + ' columnas';
   const bio = document.getElementById('biometricToggle');
   bio.classList.toggle('on', state.biometricEnabled);
-  document.getElementById('biometricDesc').textContent = state.biometricEnabled ? 'Biometría activada' : 'Toca para activar';
+  document.getElementById('biometricDesc').textContent = 'No disponible en la versión web';
 }
 
-function toggleFingerprintSetting() {
-  state.biometricEnabled = !state.biometricEnabled;
-  saveState(); renderSettings();
-  showToast(state.biometricEnabled ? '👆 Biometría activada' : 'Biometría desactivada');
-}
+function toggleFingerprintSetting() { showToast('Biometría no disponible en esta versión web'); }
 
 function openChangePinModal() {
   document.getElementById('oldPinInput').value = '';
@@ -1403,9 +1455,9 @@ function changePin() {
   const nw = document.getElementById('newPinInput').value;
   const conf = document.getElementById('confirmPinInput').value;
   if (old !== state.pin) return showToast('❌ PIN actual incorrecto');
-  if (nw.length < 4 || !/^\d+$/.test(nw)) return showToast('El PIN debe tener mínimo 4 dígitos');
+  if (!/^[0-9]{4,6}$/.test(nw)) return showToast('El PIN debe tener entre 4 y 6 dígitos');
   if (nw !== conf) return showToast('❌ Los PINes no coinciden');
-  state.pin = nw; saveState();
+  state.pin = nw; lockVault(); saveState();
   closeModal('changePinModal'); showToast('✅ PIN cambiado');
 }
 
@@ -1418,7 +1470,7 @@ function setGridCols(n) {
 }
 
 function exportData() {
-  const data = { version:2, albums: state.albums, vaultFolders: state.vaultFolders, pin: state.pin, gridCols: state.gridCols, biometricEnabled: state.biometricEnabled, exportDate: new Date().toISOString(), stats: { photos: state.photos.length, vault: state.vaultPhotos.length } };
+  const data = { version:2, albums: state.albums, vaultFolders: state.vaultFolders, gridCols: state.gridCols, exportDate: new Date().toISOString(), stats: { photos: state.photos.length, vault: state.vaultPhotos.length } };
   const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
   const url = URL.createObjectURL(blob); const a = document.createElement('a');
   a.href=url; a.download='prisma-backup.json'; a.click(); URL.revokeObjectURL(url);
@@ -1432,10 +1484,15 @@ function doImport(files) {
   reader.onload = e => {
     try {
       const data = JSON.parse(e.target.result);
-      if (data.albums) state.albums = data.albums;
-      if (data.vaultFolders) state.vaultFolders = data.vaultFolders;
-      if (data.pin) state.pin = data.pin;
-      if (data.gridCols) state.gridCols = data.gridCols;
+      if(!data||data.version!==2)throw Error('Formato no válido');
+      if([2,3,4,5].includes(data.gridCols))state.gridCols=data.gridCols;
+      // Configuration imports cannot replace albums or bypass the local PIN.
+      const merge=(dest,items,icons)=>{if(!Array.isArray(items))return;
+        for(const item of items){if(!item||!Number.isSafeInteger(item.id)||typeof item.name!=='string'||!item.name.trim())continue;
+          if(!dest.some(x=>x.id===item.id))dest.push({id:item.id,name:item.name.trim().slice(0,40),emoji:icons.includes(item.emoji)?item.emoji:icons[0],pinned:!!item.pinned});}
+      };
+      merge(state.albums,data.albums,EMOJIS);
+      if(state.vaultUnlocked)merge(state.vaultFolders,data.vaultFolders,FOLDER_EMOJIS);
       saveState(); renderSettings(); showToast('📥 Configuración importada');
     } catch(err) { showToast('❌ Archivo inválido'); }
   };
@@ -1446,7 +1503,7 @@ function doImport(files) {
 function clearAllData() {
   if (!confirm('¿Eliminar TODAS las fotos, álbumes y datos? Esto no se puede deshacer.')) return;
   state.photos=[]; state.albums=[]; state.vaultPhotos=[]; state.vaultFolders=[];
-  state.pin='0000'; state.vaultUnlocked=false;
+  state.pin='0000'; lockVault();
   saveState(); renderGallery(); renderAlbums(); updateStats();
   showToast('🗑️ Todo eliminado');
 }
@@ -1528,9 +1585,20 @@ document.addEventListener('keydown', e => {
 // ════════════════════════════════════════════════
 // INIT
 // ════════════════════════════════════════════════
-loadState();
-renderGallery();
-updateStats();
+document.getElementById('app').inert=true;
+(async()=>{
+  try{
+    await loadState();renderGallery();updateStats();
+    document.getElementById('app').inert=false;
+  }catch(e){
+    console.error(e);const status=document.getElementById('saveStatus');
+    status.hidden=false;status.textContent='No se pudo abrir el almacenamiento. Tus datos anteriores se conservan. Recarga para reintentar.';
+    status.onclick=()=>location.reload();
+  }
+})();
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state.vaultUnlocked)lockVault();});
+window.addEventListener('pagehide',()=>{if(state.vaultUnlocked)lockVault();});
+document.querySelectorAll('.pin-key.biometric').forEach(b=>b.hidden=true);
 document.getElementById('selectToggleBtn').style.display='flex';
 document.getElementById('addPhotoBtn').style.display='flex';
 document.getElementById('searchToggleBtn').style.display='flex';
@@ -1540,7 +1608,7 @@ console.log('🎨 PRISMA Gallery v2.0 cargada');
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').then(reg => {
+    navigator.serviceWorker.register('./sw.js').then(reg => {
       console.log('SW registrado:', reg.scope);
     }).catch(err => console.log('SW error:', err));
   });
